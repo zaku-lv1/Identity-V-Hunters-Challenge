@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>魔王挑戦会 - スケジュール＆配信会場</title>
+    <!-- Tailwind CSSの読み込み -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter & Noto Sans JP -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        /* カスタムスタイリング：シンプル＆クールなモダンUI */
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #090d16;
+            color: #f1f5f9;
+            min-height: 100vh;
+        }
+        /* 洗練されたタイトルテキスト */
+        .title-clean {
+            background: linear-gradient(135deg, #ffffff 0%, #94a3b8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        /* シンプルなカードデザイン */
+        .match-card {
+            background-color: #111827;
+            border: 1px solid #1e293b;
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+        .match-card:hover {
+            border-color: #38bdf8;
+            box-shadow: 0 8px 24px -4px rgba(56, 189, 248, 0.12);
+            transform: translateY(-2px);
+        }
+        /* 選択中のカード */
+        .match-card.is-selected {
+            border-color: #f8fafc;
+            box-shadow: 0 0 0 1px #f8fafc;
+        }
+        /* ライブ中のカード */
+        .match-card.is-live {
+            border-color: #38bdf8;
+            box-shadow: 0 0 24px rgba(56, 189, 248, 0.2);
+            background-color: #131e32;
+        }
+        /* LIVEバッジの控えめなパルス */
+        @keyframes pulse-live {
+            0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.5); }
+            70% { box-shadow: 0 0 0 8px rgba(244, 63, 94, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0); }
+        }
+        .animate-pulse-live {
+            animation: pulse-live 2s infinite;
+        }
+        /* 動画プレイヤーのアスペクト比維持 */
+        .video-container {
+            position: relative;
+            padding-bottom: 56.25%; /* 16:9 */
+            height: 0;
+            overflow: hidden;
+            border: 1px solid #1e293b;
+            border-radius: 0.75rem;
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.6);
+        }
+        .video-container iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body class="antialiased pb-20 text-slate-100">
+
+    <!-- ヘッダー -->
+    <header class="pt-12 pb-8 text-center px-4">
+        <div class="inline-block">
+            <h1 class="text-4xl md:text-5xl font-black tracking-wider title-clean">魔王挑戦会</h1>
+            <div class="h-1 w-12 bg-sky-400 mx-auto mt-3 rounded-full"></div>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 lg:px-8">
+        
+        <!-- 配信プレイヤーセクション -->
+        <section class="mb-16">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
+                <h2 class="text-xl font-bold text-white flex items-center gap-2.5 tracking-wide">
+                    <i class="fa-solid fa-play text-sky-400 text-sm"></i>
+                    <span>LIVE STREAM</span>
+                </h2>
+                <!-- ステータスバッジ（JSで動的に更新） -->
+                <div id="stream-status" class="px-4 py-1.5 rounded-full bg-slate-900 border border-slate-700 text-xs font-bold text-slate-300 transition-all">
+                    ステータスを確認中...
+                </div>
+            </div>
+
+            <!-- YouTube Playlist 埋め込み -->
+            <div class="video-container bg-slate-950 relative">
+                <!-- 単一動画用のプレイヤー（JSでURLを切り替えます） -->
+                <iframe 
+                    id="youtube-player"
+                    src="" 
+                    title="YouTube video player" 
+                    frameborder="0" 
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+                    allowfullscreen>
+                </iframe>
+            </div>
+
+            <!-- ★追加：YouTube直接リンクボタン -->
+            <div class="mt-3 flex justify-end">
+                <a id="youtube-direct-link" href="#" target="_blank" rel="noopener noreferrer" class="text-sm flex items-center gap-1.5 text-slate-300 hover:text-white transition-colors bg-slate-800 hover:bg-slate-700 px-4 py-2 rounded-lg border border-slate-700 shadow-sm">
+                    <i class="fa-brands fa-youtube text-rose-500"></i>
+                    <span class="font-medium">YouTubeで直接見る</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[10px] ml-1 text-slate-400"></i>
+                </a>
+            </div>
+
+            <p class="text-right text-xs text-slate-500 mt-2.5">※タイムテーブルのカードをクリックすると、対象の試合の配信に切り替わります。</p>
+        </section>
+
+        <!-- スケジュールセクション -->
+        <section>
+            <div class="flex items-center gap-3 mb-6 border-b border-slate-800 pb-3">
+                <h2 class="text-xl font-bold text-white tracking-wide">
+                    TIMETABLE
+                </h2>
+                <span class="text-xs font-medium text-slate-400">タイムテーブル / 出場選手</span>
+            </div>
+            
+            <!-- JSでカードがここに生成されます -->
+            <div id="schedule-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Loading Placeholder -->
+                <div class="text-center py-10 text-slate-500 col-span-full">
+                    読み込み中...
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="mt-20 border-t border-slate-800/80 py-8 text-center text-xs text-slate-500">
+        <p>&copy; 魔王挑戦会 運営. All Rights Reserved.</p>
+    </footer>
+
+    <!-- JavaScript ロジック -->
+    <script>
+        // 大会スケジュールのデータ (リクエストに基づく名前置換適用済み)
+        // 年は文脈に合わせて2026年と仮定してDateオブジェクトを生成します。
+        const YEAR = 2026;
+        
+        const matches = [
+            {
+                id: 1,
+                videoId: "gfV4kYHO1jk",
+                dateDisplay: "12月12日(土)",
+                timeDisplay: "22:00〜22:40",
+                start: new Date(`${YEAR}-12-12T22:00:00+09:00`),
+                end: new Date(`${YEAR}-12-12T22:40:00+09:00`),
+                hunterInfo: "アンデッド",
+                hunterPlayer: "宵熊AK",
+                survivors: ["おさっつん", "地に伏した", "引き止めは甘え", "どこなのなの"],
+                subs: ["re@youtube", "HäRü"]
+            },
+            {
+                id: 2,
+                videoId: "dPb6maF_CoI",
+                dateDisplay: "12月13日(日)",
+                timeDisplay: "15:00〜15:40",
+                start: new Date(`${YEAR}-12-13T15:00:00+09:00`),
+                end: new Date(`${YEAR}-12-13T15:40:00+09:00`),
+                hunterInfo: "ガードNo.23",
+                hunterPlayer: "救助は最高峰゜",
+                survivors: ["宵熊AK", "re@youtube", "ぽろろ＠自認魚", "おさっつん"],
+                subs: ["解読は最高峰゜", "どこなのなの"]
+            },
+            {
+                id: 3,
+                videoId: "W8Q_cOTX5R0",
+                dateDisplay: "12月26日(土)",
+                timeDisplay: "15:00〜15:40",
+                start: new Date(`${YEAR}-12-26T15:00:00+09:00`),
+                end: new Date(`${YEAR}-12-26T15:40:00+09:00`),
+                hunterInfo: "歯医者",
+                hunterPlayer: "HäRü",
+                survivors: ["救助は最高峰゜", "急襲暴発界隈", "解読は最高峰゜", "ぽろろ＠自認魚"],
+                subs: ["PUG暴発界隈", "どこなのなの"]
+            },
+            {
+                id: 4,
+                videoId: "iLvOs8XZO0A",
+                dateDisplay: "12月26日(土)",
+                timeDisplay: "22:00〜22:40",
+                start: new Date(`${YEAR}-12-26T22:00:00+09:00`),
+                end: new Date(`${YEAR}-12-26T22:40:00+09:00`),
+                hunterInfo: "女王蜂",
+                hunterPlayer: "PUG暴発界隈",
+                survivors: ["kとてk", "どこなのなの", "宵熊AK", "引き止めは甘え"],
+                subs: ["ぽろろ＠自認魚", "解読は最高峰゜"]
+            },
+            {
+                id: 5,
+                videoId: "SMhb7bpFRnQ",
+                dateDisplay: "12月29日(火)",
+                timeDisplay: "15:00〜15:40",
+                start: new Date(`${YEAR}-12-29T15:00:00+09:00`),
+                end: new Date(`${YEAR}-12-29T15:40:00+09:00`),
+                hunterInfo: "隠者",
+                hunterPlayer: "なるべく丁寧に",
+                survivors: ["柑橘系環境", "急襲暴発界隈", "re@youtube", "PUG暴発界隈"],
+                subs: ["解読は最高峰゜", "救助は最高峰゜"]
+            },
+            {
+                id: 6,
+                videoId: "CHUIJzo8gME",
+                dateDisplay: "12月29日(火)",
+                timeDisplay: "15:50〜16:30",
+                start: new Date(`${YEAR}-12-29T15:50:00+09:00`),
+                end: new Date(`${YEAR}-12-29T16:30:00+09:00`),
+                hunterInfo: "フラバルー",
+                hunterPlayer: "re@youtube",
+                survivors: ["柑橘系環境", "解読は最高峰゜", "PUG暴発界隈", "救助は最高峰゜"],
+                subs: ["どこなのなの", "急襲暴発界隈"]
+            }
+        ];
+
+        let currentVideoId = null;
+
+        // 指定の動画に切り替える処理
+        function changeVideo(videoId, matchId, autoPlay = false) {
+            if (currentVideoId === videoId && !autoPlay) return;
+            currentVideoId = videoId;
+            
+            const player = document.getElementById('youtube-player');
+            // autoplayを付けると切り替え時に自動再生を試みます
+            const autoPlayParam = autoPlay ? '&autoplay=1' : '';
+            player.src = `https://www.youtube.com/embed/${videoId}?rel=0${autoPlayParam}`;
+
+            // ★追加：直接リンクのURLを更新
+            const directLink = document.getElementById('youtube-direct-link');
+            if (directLink) {
+                directLink.href = `https://youtube.com/live/${videoId}`;
+            }
+
+            // カードの選択状態（白い枠線）を更新
+            document.querySelectorAll('.match-card').forEach(card => {
+                card.classList.remove('is-selected');
+            });
+            const selectedCard = document.getElementById(`match-${matchId}`);
+            if (selectedCard) {
+                selectedCard.classList.add('is-selected');
+            }
+
+            // クリックした場合はプレイヤーのある上部へスクロール（スムース）
+            if (autoPlay) {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        }
+
+        // スケジュールカードの生成とレンダリング
+        function renderSchedule() {
+            const grid = document.getElementById('schedule-grid');
+            grid.innerHTML = ''; // クリア
+
+            matches.forEach(match => {
+                const card = document.createElement('div');
+                card.id = `match-${match.id}`;
+                card.className = 'match-card rounded-xl p-5 flex flex-col h-full relative overflow-hidden';
+                
+                // クリックイベントの設定 (ユーザーアクションによる切り替え)
+                card.onclick = () => changeVideo(match.videoId, match.id, true);
+                
+                // カード内のHTML生成
+                card.innerHTML = `
+                    <!-- ライブ中バッジ (初期は非表示) -->
+                    <div class="live-indicator hidden absolute top-4 right-4 bg-rose-500 text-white text-[11px] font-bold tracking-wider px-2.5 py-0.5 rounded-full flex items-center gap-1.5 z-10">
+                        <span class="w-1.5 h-1.5 bg-white rounded-full animate-ping"></span>
+                        LIVE
+                    </div>
+
+                    <div class="mb-5 pb-3 border-b border-slate-800/80 pointer-events-none">
+                        <div class="text-white font-bold text-lg tracking-tight">${match.dateDisplay}</div>
+                        <div class="text-sky-400 font-semibold text-sm mt-0.5 flex items-center gap-1.5">
+                            <i class="fa-regular fa-clock text-xs"></i>
+                            <span>${match.timeDisplay}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="flex-grow space-y-4 pointer-events-none">
+                        <!-- ハンター陣営 -->
+                        <div class="bg-slate-900/90 border-l-2 border-rose-500 rounded-r-lg p-3.5">
+                            <div class="text-[11px] text-rose-400 font-bold tracking-wider uppercase mb-1.5 flex items-center justify-between">
+                                <span>HUNTER</span>
+                                <span class="text-slate-300 bg-slate-800 px-2 py-0.5 rounded text-xs font-medium">${match.hunterInfo}</span>
+                            </div>
+                            <div class="text-white font-bold text-base">
+                                ${match.hunterPlayer}
+                            </div>
+                        </div>
+
+                        <!-- サバイバー陣営 -->
+                        <div class="bg-slate-900/60 border-l-2 border-sky-400 rounded-r-lg p-3.5">
+                            <div class="text-[11px] text-sky-400 font-bold tracking-wider uppercase mb-2">
+                                SURVIVOR
+                            </div>
+                            <ul class="text-sm text-slate-200 space-y-1.5 mb-3 font-medium">
+                                ${match.survivors.map(name => `<li class="flex items-center gap-2"><span class="w-1 h-1 rounded-full bg-sky-400"></span>${name}</li>`).join('')}
+                            </ul>
+                            
+                            <div class="pt-2.5 border-t border-slate-800/80">
+                                <div class="text-[11px] text-slate-400 font-semibold mb-1">補欠</div>
+                                <ul class="text-xs text-slate-400 space-y-1">
+                                    ${match.subs.map(name => `<li class="flex items-center gap-2"><span class="text-slate-600">-</span>${name}</li>`).join('')}
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- クリックできることが伝わるようにPlayアイコンを配置 -->
+                    <div class="absolute bottom-4 right-4 text-slate-600 opacity-30 group-hover:opacity-100 transition-opacity">
+                        <i class="fa-solid fa-play"></i>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // 時間をチェックしてステータスを更新する関数
+        function updateStatus() {
+            const now = new Date();
+            const statusEl = document.getElementById('stream-status');
+            
+            let isLive = false;
+            let nextMatch = null;
+
+            // 全マッチのステータス確認
+            matches.forEach(match => {
+                const cardEl = document.getElementById(`match-${match.id}`);
+                const indicator = cardEl.querySelector('.live-indicator');
+                
+                if (now >= match.start && now <= match.end) {
+                    // 配信中！
+                    isLive = true;
+                    cardEl.classList.add('is-live');
+                    indicator.classList.remove('hidden');
+                } else {
+                    // 配信時間外
+                    cardEl.classList.remove('is-live');
+                    indicator.classList.add('hidden');
+                    
+                    // 次の配信を探す
+                    if (now < match.start && !nextMatch) {
+                        nextMatch = match;
+                    }
+                }
+            });
+
+            // ヘッダーのステータスバッジの表示切替
+            if (isLive) {
+                statusEl.innerHTML = '<i class="fa-solid fa-circle text-rose-500 mr-2 text-[10px]"></i>現在配信中 (LIVE)';
+                statusEl.className = "px-4 py-1.5 rounded-full bg-rose-500/10 border border-rose-500/50 text-xs font-bold text-rose-400 animate-pulse-live transition-all";
+            } else if (nextMatch) {
+                statusEl.innerHTML = `<i class="fa-regular fa-calendar text-sky-400 mr-2"></i>次回: ${nextMatch.dateDisplay} ${nextMatch.timeDisplay.split('〜')[0]}〜`;
+                statusEl.className = "px-4 py-1.5 rounded-full bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 transition-all";
+            } else {
+                statusEl.innerHTML = '<i class="fa-solid fa-check text-slate-500 mr-2"></i>全日程終了 (アーカイブをご覧ください)';
+                statusEl.className = "px-4 py-1.5 rounded-full bg-slate-900 border border-slate-800 text-xs font-bold text-slate-500 transition-all";
+            }
+        }
+        
+        // ページ読み込み時に一番最近の配信を自動選択する関数
+        function initDefaultVideo() {
+            const now = new Date();
+            let defaultMatch = matches[0]; // 初期値は第1試合
+
+            // 時間を元に判定
+            for (let match of matches) {
+                if (now >= match.start && now <= match.end) {
+                    // 現在ライブ中の試合
+                    defaultMatch = match;
+                    break;
+                } else if (now < match.start) {
+                    // まだ始まっていない直近の試合
+                    defaultMatch = match;
+                    break;
+                }
+            }
+            
+            // すべての試合が終わっている場合は最後の試合を表示
+            if (now > matches[matches.length - 1].end) {
+                defaultMatch = matches[matches.length - 1];
+            }
+
+            // 初期表示（自動再生なし）で動画をセット
+            changeVideo(defaultMatch.videoId, defaultMatch.id, false);
+        }
+
+        // 初期化処理
+        window.onload = () => {
+            renderSchedule();
+            updateStatus();
+            initDefaultVideo();
+            // 1分ごとにステータスを更新（60000ms）
+            setInterval(updateStatus, 60000); 
+        };
+    </script>
+</body>
+</html>
