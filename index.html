@@ -28,7 +28,7 @@
         .match-card {
             background-color: #111827;
             border: 1px solid #1e293b;
-            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.3s ease, filter 0.3s ease;
             cursor: pointer;
         }
         .match-card:hover {
@@ -47,6 +47,24 @@
             box-shadow: 0 0 24px rgba(56, 189, 248, 0.2);
             background-color: #131e32;
         }
+        /* ★追加：終了済みのカード */
+        .match-card.is-ended {
+            opacity: 0.5;
+            filter: grayscale(0.7);
+            border-color: #1e293b;
+        }
+        .match-card.is-ended:hover {
+            opacity: 0.8;
+            filter: grayscale(0.2);
+            border-color: #475569;
+        }
+        /* 選択中のカードが終了済みの場合の例外処理 */
+        .match-card.is-ended.is-selected {
+            opacity: 1;
+            filter: grayscale(0);
+            border-color: #94a3b8;
+        }
+
         /* LIVEバッジの控えめなパルス */
         @keyframes pulse-live {
             0% { box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.5); }
@@ -113,7 +131,7 @@
                 </iframe>
             </div>
 
-            <!-- ★追加：YouTube直接リンクボタン -->
+            <!-- YouTube直接リンクボタン -->
             <div class="mt-3 flex justify-end">
                 <a id="youtube-direct-link" href="#" target="_blank" rel="noopener noreferrer" class="text-sm flex items-center gap-1.5 text-slate-300 hover:text-white transition-colors bg-slate-800 hover:bg-slate-700 px-4 py-2 rounded-lg border border-slate-700 shadow-sm">
                     <i class="fa-brands fa-youtube text-rose-500"></i>
@@ -122,7 +140,7 @@
                 </a>
             </div>
 
-            <p class="text-right text-xs text-slate-500 mt-2.5">※タイムテーブルのカードをクリックすると、対象の試合の配信に切り替わります。</p>
+            <p class="text-right text-xs text-slate-500 mt-2.5">※タイムテーブルのカードをクリックすると、対象の試合の配信（またはアーカイブ）に切り替わります。</p>
         </section>
 
         <!-- スケジュールセクション -->
@@ -150,8 +168,7 @@
 
     <!-- JavaScript ロジック -->
     <script>
-        // 大会スケジュールのデータ (リクエストに基づく名前置換適用済み)
-        // 年は文脈に合わせて2026年と仮定してDateオブジェクトを生成します。
+        // 大会スケジュールのデータ
         const YEAR = 2026;
         
         const matches = [
@@ -237,17 +254,15 @@
             currentVideoId = videoId;
             
             const player = document.getElementById('youtube-player');
-            // autoplayを付けると切り替え時に自動再生を試みます
             const autoPlayParam = autoPlay ? '&autoplay=1' : '';
             player.src = `https://www.youtube.com/embed/${videoId}?rel=0${autoPlayParam}`;
 
-            // ★追加：直接リンクのURLを更新
             const directLink = document.getElementById('youtube-direct-link');
             if (directLink) {
                 directLink.href = `https://youtube.com/live/${videoId}`;
             }
 
-            // カードの選択状態（白い枠線）を更新
+            // カードの選択状態を更新
             document.querySelectorAll('.match-card').forEach(card => {
                 card.classList.remove('is-selected');
             });
@@ -256,31 +271,33 @@
                 selectedCard.classList.add('is-selected');
             }
 
-            // クリックした場合はプレイヤーのある上部へスクロール（スムース）
             if (autoPlay) {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             }
         }
 
-        // スケジュールカードの生成とレンダリング
+        // スケジュールカードの生成
         function renderSchedule() {
             const grid = document.getElementById('schedule-grid');
-            grid.innerHTML = ''; // クリア
+            grid.innerHTML = ''; 
 
             matches.forEach(match => {
                 const card = document.createElement('div');
                 card.id = `match-${match.id}`;
-                card.className = 'match-card rounded-xl p-5 flex flex-col h-full relative overflow-hidden';
+                card.className = 'match-card rounded-xl p-5 flex flex-col h-full relative overflow-hidden group';
                 
-                // クリックイベントの設定 (ユーザーアクションによる切り替え)
                 card.onclick = () => changeVideo(match.videoId, match.id, true);
                 
-                // カード内のHTML生成
                 card.innerHTML = `
                     <!-- ライブ中バッジ (初期は非表示) -->
                     <div class="live-indicator hidden absolute top-4 right-4 bg-rose-500 text-white text-[11px] font-bold tracking-wider px-2.5 py-0.5 rounded-full flex items-center gap-1.5 z-10">
                         <span class="w-1.5 h-1.5 bg-white rounded-full animate-ping"></span>
                         LIVE
+                    </div>
+
+                    <!-- ★追加：終了済みバッジ (初期は非表示) -->
+                    <div class="ended-indicator hidden absolute top-4 right-4 bg-slate-800 border border-slate-600 text-slate-400 text-[10px] font-bold tracking-wider px-2 py-0.5 rounded flex items-center gap-1 z-10">
+                        ENDED
                     </div>
 
                     <div class="mb-5 pb-3 border-b border-slate-800/80 pointer-events-none">
@@ -321,9 +338,8 @@
                         </div>
                     </div>
                     
-                    <!-- クリックできることが伝わるようにPlayアイコンを配置 -->
-                    <div class="absolute bottom-4 right-4 text-slate-600 opacity-30 group-hover:opacity-100 transition-opacity">
-                        <i class="fa-solid fa-play"></i>
+                    <div class="absolute bottom-4 right-4 text-slate-600 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                        <i class="fa-solid fa-play-circle text-2xl"></i>
                     </div>
                 `;
                 grid.appendChild(card);
@@ -338,23 +354,28 @@
             let isLive = false;
             let nextMatch = null;
 
-            // 全マッチのステータス確認
             matches.forEach(match => {
                 const cardEl = document.getElementById(`match-${match.id}`);
-                const indicator = cardEl.querySelector('.live-indicator');
+                const liveIndicator = cardEl.querySelector('.live-indicator');
+                const endedIndicator = cardEl.querySelector('.ended-indicator');
                 
-                if (now >= match.start && now <= match.end) {
-                    // 配信中！
+                // 一旦ステータスをリセット
+                cardEl.classList.remove('is-live', 'is-ended');
+                liveIndicator.classList.add('hidden');
+                endedIndicator.classList.add('hidden');
+
+                if (now > match.end) {
+                    // ★追加：試合終了済みの場合
+                    cardEl.classList.add('is-ended');
+                    endedIndicator.classList.remove('hidden');
+                } else if (now >= match.start && now <= match.end) {
+                    // 配信中の場合
                     isLive = true;
                     cardEl.classList.add('is-live');
-                    indicator.classList.remove('hidden');
+                    liveIndicator.classList.remove('hidden');
                 } else {
-                    // 配信時間外
-                    cardEl.classList.remove('is-live');
-                    indicator.classList.add('hidden');
-                    
-                    // 次の配信を探す
-                    if (now < match.start && !nextMatch) {
+                    // まだ始まっていない場合、次の配信を記録
+                    if (!nextMatch) {
                         nextMatch = match;
                     }
                 }
@@ -373,12 +394,11 @@
             }
         }
         
-        // ページ読み込み時に一番最近の配信を自動選択する関数
+        // ページ読み込み時に適切な動画を自動選択する関数
         function initDefaultVideo() {
             const now = new Date();
-            let defaultMatch = matches[0]; // 初期値は第1試合
+            let defaultMatch = matches[0]; 
 
-            // 時間を元に判定
             for (let match of matches) {
                 if (now >= match.start && now <= match.end) {
                     // 現在ライブ中の試合
@@ -391,12 +411,10 @@
                 }
             }
             
-            // すべての試合が終わっている場合は最後の試合を表示
             if (now > matches[matches.length - 1].end) {
                 defaultMatch = matches[matches.length - 1];
             }
 
-            // 初期表示（自動再生なし）で動画をセット
             changeVideo(defaultMatch.videoId, defaultMatch.id, false);
         }
 
@@ -405,7 +423,7 @@
             renderSchedule();
             updateStatus();
             initDefaultVideo();
-            // 1分ごとにステータスを更新（60000ms）
+            // 1分ごとにステータスを更新（時間が来たら自動的に表示が切り替わります）
             setInterval(updateStatus, 60000); 
         };
     </script>
