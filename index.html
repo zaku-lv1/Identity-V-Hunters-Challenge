@@ -141,6 +141,23 @@
             </div>
 
             <p class="text-right text-xs text-slate-500 mt-2.5">※タイムテーブルのカードをクリックすると、対象の試合の配信（またはアーカイブ）に切り替わります。</p>
+
+            <!-- ★追加：試合結果（スコア・BAN・PICK）表示エリア -->
+            <div id="match-details-container" class="mt-8 hidden">
+                <h3 class="text-lg font-bold text-white border-b border-slate-700 pb-2 mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-chess-board text-sky-400"></i> MATCH RESULTS
+                </h3>
+                
+                <!-- ローディング表示 -->
+                <div id="match-loading" class="text-center py-6 text-slate-400 text-sm hidden">
+                    <i class="fa-solid fa-spinner fa-spin mr-2"></i>データを読み込み中...
+                </div>
+
+                <!-- スコアボードと詳細が入る場所 -->
+                <div id="match-rounds-content" class="space-y-4">
+                    <!-- JSで動的に生成されます -->
+                </div>
+            </div>
         </section>
 
         <!-- スケジュールセクション -->
@@ -248,6 +265,134 @@
 
         let currentVideoId = null;
 
+        // ★更新：いただいたGASのウェブアプリURLを設定
+        const GAS_API_URL = "https://script.google.com/macros/s/AKfycbxgLdwARqqhYjdAN_bv_XQmu2Sc1MCQ7y4-A-LOzaVKkAkGdMurRaWmYo4ki7sDCy2QMQ/exec"; 
+        let matchResultsData = []; // 取得した全試合結果を保持
+
+        // ★更新：キャラクター名とアイコン画像のURLを紐付けるマッピング（指定URL適用版）
+        const charIconMap = {
+            // サバイバー
+            "庭師": "https://r.res.easebar.com/pic/20210618/ed0150f9-e1f7-4d3e-9428-c08b253a6316.png",
+            "弁護士": "https://r.res.easebar.com/pic/20210618/1270f6b8-18d5-4dc5-9351-89e5fa71ac35.png",
+            "医師": "https://r.res.easebar.com/pic/20210618/a3f1d900-e3cd-4e6b-a90b-eb43c9dd2028.png",
+            "泥棒": "https://r.res.easebar.com/pic/20210618/ca2d83e8-5db7-48ff-b37a-93fc8892ec92.png",
+            "冒険家": "https://r.res.easebar.com/pic/20210618/4f9d0387-b76a-463e-9f65-b945f09411d1.png",
+            "オフェンス": "https://r.res.easebar.com/pic/20210618/df12466f-2a72-4993-ba4c-569cc18d25c5.png",
+            "カウボーイ": "https://r.res.easebar.com/pic/20210618/abb961f5-df1f-4910-a84d-7aa862d29307.png",
+            "マジシャン": "https://r.res.easebar.com/pic/20210618/14013394-0e57-4e05-9285-2941947ab130.png",
+            "機械技師": "https://r.res.easebar.com/pic/20210618/b632b106-9927-47a2-b51c-8a71e7221d9f.png",
+            "空軍": "https://r.res.easebar.com/pic/20210618/0e0f71f8-5a1b-470c-92ee-a6284b2f692c.png",
+            "幸運児": "https://r.res.easebar.com/pic/20210618/92d9dfcb-1469-440b-89d4-17058642f8b8.png",
+            "祭司": "https://r.res.easebar.com/pic/20210618/2b83d106-d8c5-4044-9fb7-a73da81ba88f.png",
+            "調香師": "https://r.res.easebar.com/pic/20220805/80027721-84b3-4a4b-a37f-65c9544f638d.png",
+            "心眼": "https://r.res.easebar.com/pic/20210618/3016ecc5-a511-475d-a71e-8673f4eb05d6.png",
+            "傭兵": "https://r.res.easebar.com/pic/20210618/2044a9e1-bb83-42b1-bcae-2a936993ba4b.png",
+            "踊り子": "https://r.res.easebar.com/pic/20210618/0917da74-16f3-4fd1-8587-34c6eb9bdc3b.png",
+            "占い師": "https://r.res.easebar.com/pic/20210618/441c7049-65c8-4bf9-983d-b9c768a0c6c7.png",
+            "納棺師": "https://r.res.easebar.com/pic/20210618/2ea34c7b-5d0e-4adc-9594-4eee266db57d.png",
+            "探鉱者": "https://r.res.easebar.com/pic/20210618/588ef287-7357-4604-adcd-fe0487038dae.png",
+            "呪術師": "https://r.res.easebar.com/pic/20210618/38938c20-7008-4753-bc7b-fc18cc14d806.png",
+            "野人": "https://r.res.easebar.com/pic/20210618/10ef9a42-b1d3-44db-a707-6598f4a7f55f.png",
+            "バーメイド": "https://r.res.easebar.com/pic/20210618/454fd2c1-df90-4612-8cc4-da7643f3d9bd.png",
+            "一等航海士": "https://r.res.easebar.com/pic/20210618/0e70772a-5324-4663-8fc4-fc0c597206f0.png",
+            "曲芸師": "https://r.res.easebar.com/pic/20210618/55e29549-3311-4b24-9676-a7e915e4c08e.png",
+            "ポストマン": "https://r.res.easebar.com/pic/20210618/5cf4fd28-241e-4754-a0df-0491a83cae01.png",
+            "墓守": "https://r.res.easebar.com/pic/20210618/6960a563-ce7d-4e45-bc10-774b06fe180a.png",
+            "「囚人」": "https://r.res.easebar.com/pic/20210618/208f4b4c-03c6-4d12-ab00-c1fc1e13037f.png",
+            "囚人": "https://r.res.easebar.com/pic/20210618/208f4b4c-03c6-4d12-ab00-c1fc1e13037f.png",
+            "昆虫学者": "https://r.res.easebar.com/pic/20210618/741cab16-7a25-4c1d-8e5c-9f7f4d296189.png",
+            "画家": "https://r.res.easebar.com/pic/20210618/926f8543-5a3d-46a9-8d7f-71c19132fcf1.png",
+            "バッツマン": "https://r.res.easebar.com/pic/20210618/14f5e23b-28c5-4800-9e54-ec2bb5331f4c.png",
+            "玩具職人": "https://r.res.easebar.com/pic/20210618/13cb7a1c-3ed8-47c2-9c9c-386073c539fb.png",
+            "患者": "https://r.res.easebar.com/pic/20211012/493b5733-1feb-44e2-a62e-98d052079908.png",
+            "「心理学者」": "https://r.res.easebar.com/pic/20211012/47e56f50-baf6-4478-b751-78609377cc66.png",
+            "心理学者": "https://r.res.easebar.com/pic/20211012/47e56f50-baf6-4478-b751-78609377cc66.png",
+            "小説家": "https://r.res.easebar.com/pic/20211227/e427402f-118e-4257-9c73-cdd4d93d5989.png",
+            "「少女」": "https://r.res.easebar.com/pic/20211227/e6a7caf5-e788-4c83-818e-9f40c98580b1.png",
+            "少女": "https://r.res.easebar.com/pic/20211227/e6a7caf5-e788-4c83-818e-9f40c98580b1.png",
+            "泣きピエロ": "https://r.res.easebar.com/pic/20220805/d887703e-6061-4142-aa54-cafac7f4758d.png",
+            "教授": "https://r.res.easebar.com/pic/20220805/ee787a6d-adfb-4725-af34-ff26dfd52cd5.png",
+            "骨董商": "https://r.res.easebar.com/pic/20220805/70033254-d887-43a7-b16d-7823e5a2f9ee.png",
+            "作曲家": "https://r.res.easebar.com/pic/20221201/34f5b368-d736-412d-af52-8c3fa3499390.png",
+            "記者": "https://r.res.easebar.com/pic/20230621/cf00966b-446e-4c63-8da6-62fea26d1e59.png",
+            "航空エンジニア": "https://r.res.easebar.com/pic/20230719/294a1bec-a8d3-4f87-99a6-bb27f5ff0989.png",
+            "応援団": "https://r.res.easebar.com/pic/20230830/1ef2acaf-bf0b-4a9d-9fa5-93c56f304041.png",
+            "人形師": "https://r.res.easebar.com/pic/20240118/db8e6091-86fd-4515-a02e-697e873069e8.png",
+            "火災調査員": "https://r.res.easebar.com/pic/20240410/930c0b1b-4d72-493c-881d-d322882ba5fa.png",
+            "「レディ・ファウロ」": "https://r.res.easebar.com/pic/20240603/4565ba16-bd59-4d8e-99e9-90a7fbc351c5.png",
+            "レディ・ファウロ": "https://r.res.easebar.com/pic/20240603/4565ba16-bd59-4d8e-99e9-90a7fbc351c5.png",
+            "「騎士」": "https://r.res.easebar.com/pic/20241017/ac50d4b2-c54f-4d8d-baae-442a2442417b.png",
+            "騎士": "https://r.res.easebar.com/pic/20241017/ac50d4b2-c54f-4d8d-baae-442a2442417b.png",
+            "気象学者": "https://r.res.easebar.com/pic/20250114/2ce23333-a69a-423d-bedf-932da3e6c5f6.png",
+            "弓使い": "https://r.res.easebar.com/pic/20250217/fdfb89ca-ffa1-4945-b5a8-c523433a243e.png",
+            "「脱出マスター」": "https://r.res.easebar.com/pic/20250522/b7c5a3b3-6a0d-4b93-bf4a-e9a880cc318f.png",
+            "脱出マスター": "https://r.res.easebar.com/pic/20250522/b7c5a3b3-6a0d-4b93-bf4a-e9a880cc318f.png",
+            "幻灯師": "https://r.res.easebar.com/pic/20250922/ec7ba79a-7d33-4970-9667-1cf13771931f.png",
+            "闘牛士": "https://r.res.easebar.com/pic/20260123/90c5e223-d8d3-42b2-8a20-c95a2a431804.png",
+            "マイムアーティスト": "https://r.res.easebar.com/pic/20260605/b2f56ce0-cfe5-45b6-9802-02e2c8ec3fef.png",
+            "「神童」": "https://r.res.easebar.com/pic/20260921/32c58cef-729d-4e64-b53b-b3c98b794410.png",
+            "神童": "https://r.res.easebar.com/pic/20260921/32c58cef-729d-4e64-b53b-b3c98b794410.png",
+            "出版編集者": "https://r.res.easebar.com/pic/20261130/31712b53-7015-4249-8f46-3802f2f9f60e.png",
+            
+            // ハンター
+            "復讐者": "https://r.res.easebar.com/pic/20210618/3d0ad699-d7d1-4435-b748-767de0e163ab.png",
+            "道化師": "https://r.res.easebar.com/pic/20210618/af80f4b6-ff5d-4d96-a4e5-b2d0bffe583e.png",
+            "リッパー": "https://r.res.easebar.com/pic/20210618/5497873e-1110-4db2-9c78-6eed7ebe317a.png",
+            "断罪狩人": "https://r.res.easebar.com/pic/20210722/13828e4f-59b4-4f8b-9301-ccbd0972e1f3.png",
+            "黄衣の王": "https://r.res.easebar.com/pic/20210618/5e1b1cfb-f700-4955-82ee-5360b62cff37.png",
+            "芸者": "https://r.res.easebar.com/pic/20210618/d4955168-3a5b-4255-8db3-49684838f40b.png",
+            "結魂者": "https://r.res.easebar.com/pic/20210618/6f01b221-db26-4e5b-8358-091e117b02c7.png",
+            "白黒無常": "https://r.res.easebar.com/pic/20210618/2213f5c6-95dc-4a95-9e81-25c3953456d8.png",
+            "写真家": "https://r.res.easebar.com/pic/20210618/9094b776-8560-43ac-ab70-8403d9529ac1.png",
+            "狂眼": "https://r.res.easebar.com/pic/20210618/3ef0468e-e39f-4396-808b-0b5b55be3218.png",
+            "夢の魔女": "https://r.res.easebar.com/pic/20210618/abb970f8-e246-41f7-a60b-ee43b540f176.png",
+            "魔トカゲ": "https://r.res.easebar.com/pic/20210618/2a3f91d5-d8b3-48f8-b33f-53e3fb9d4f6a.png",
+            "泣き虫": "https://r.res.easebar.com/pic/20210618/e1f886dd-353a-4390-a98e-0d46acc43503.png",
+            "血の女王": "https://r.res.easebar.com/pic/20210618/81ebbfc4-8d89-4e97-a536-58ab709f475d.png",
+            "ガードNo.26": "https://r.res.easebar.com/pic/20210618/2fb9acc0-8c03-4ce4-88ff-72b6f9db1c02.png",
+            "ガードNo.23": "https://r.res.easebar.com/pic/20210618/2fb9acc0-8c03-4ce4-88ff-72b6f9db1c02.png", // 表記揺れ対応
+            "ボンボン": "https://r.res.easebar.com/pic/20210618/2fb9acc0-8c03-4ce4-88ff-72b6f9db1c02.png",
+            "「使徒」": "https://r.res.easebar.com/pic/20210618/a3e00872-8c52-4de9-83c9-a24e4f434e39.png",
+            "使徒": "https://r.res.easebar.com/pic/20210618/a3e00872-8c52-4de9-83c9-a24e4f434e39.png",
+            "ヴァイオリニスト": "https://r.res.easebar.com/pic/20210618/654154a2-7daf-46e6-9454-8b32deb1cbb5.png",
+            "彫刻師": "https://r.res.easebar.com/pic/20210618/55f167cc-691d-44c3-8fc7-f0371481ca32.png",
+            "「アンデッド」": "https://r.res.easebar.com/pic/20210618/db3890b1-4fbe-4661-8936-8e67a4d901c9.png",
+            "アンデッド": "https://r.res.easebar.com/pic/20210618/db3890b1-4fbe-4661-8936-8e67a4d901c9.png",
+            "破輪": "https://r.res.easebar.com/pic/20210618/3f716772-20ab-4e07-a4e3-99170b4d839d.png",
+            "漁師": "https://r.res.easebar.com/pic/20210623/2b556fb2-0e81-4156-a459-c90420a8c006.png",
+            "蝋人形師": "https://r.res.easebar.com/pic/20211012/34c8ba29-4b43-4318-8ff8-aa2e92b3e980.png",
+            "「悪夢」": "https://r.res.easebar.com/pic/20211227/06838cc9-6897-4411-a2bb-d257fdb31f87.png",
+            "悪夢": "https://r.res.easebar.com/pic/20211227/06838cc9-6897-4411-a2bb-d257fdb31f87.png",
+            "書記官": "https://r.res.easebar.com/pic/20220805/d119dc32-2c94-46e7-b58f-27eca9d141d2.png",
+            "隠者": "https://r.res.easebar.com/pic/20220815/7fdb7a3b-70e4-4a5b-b5e6-1ba6ea5f16d7.png",
+            "夜の番人": "https://r.res.easebar.com/pic/20230621/da78f6cb-0842-4a23-9073-cb568766fad4.png",
+            "オペラ歌手": "https://r.res.easebar.com/pic/20230621/439a25b4-61b2-4d58-a1df-e7ad0c39838b.png",
+            "「フールズ・ゴールド」": "https://r.res.easebar.com/pic/20231016/04355008-7b72-4985-88ea-d00ffed29959.png",
+            "フールズ・ゴールド": "https://r.res.easebar.com/pic/20231016/04355008-7b72-4985-88ea-d00ffed29959.png",
+            "時空の影": "https://r.res.easebar.com/pic/20240301/60f7d024-e2bf-4693-b566-178c93400e1a.png",
+            "「足萎えの羊」": "https://r.res.easebar.com/pic/20240806/ecae5d21-7b21-4cdd-b2f0-68f0ba5ea51d.png",
+            "足萎えの羊": "https://r.res.easebar.com/pic/20240806/ecae5d21-7b21-4cdd-b2f0-68f0ba5ea51d.png",
+            "「フラバルー」": "https://r.res.easebar.com/pic/20241203/128aed4f-265e-41a2-b1d4-836569a45a12.png",
+            "フラバルー": "https://r.res.easebar.com/pic/20241203/128aed4f-265e-41a2-b1d4-836569a45a12.png",
+            "雑貨商": "https://r.res.easebar.com/pic/20250408/dd6fc95f-b8d6-4227-a66a-0064d950fe8c.png",
+            "「ビリヤードプレイヤー」": "https://r.res.easebar.com/pic/20250813/d98337fb-43c9-486e-b0c1-c84377966432.png",
+            "ビリヤードプレイヤー": "https://r.res.easebar.com/pic/20250813/d98337fb-43c9-486e-b0c1-c84377966432.png",
+            "「女王蜂」": "https://r.res.easebar.com/pic/20251111/32a36239-8f28-44ae-9071-cf9bd816a5d0.png",
+            "女王蜂": "https://r.res.easebar.com/pic/20251111/32a36239-8f28-44ae-9071-cf9bd816a5d0.png",
+            "「歯医者」": "https://r.res.easebar.com/pic/20260518/6915da4e-28c3-4c1b-8329-b81bd4d37aea.png",
+            "歯医者": "https://r.res.easebar.com/pic/20260518/6915da4e-28c3-4c1b-8329-b81bd4d37aea.png",
+            "「心の獣」": "https://r.res.easebar.com/pic/20260921/79f3ec0a-a8d7-454a-a45a-985939e66eb0.png",
+            "心の獣": "https://r.res.easebar.com/pic/20260921/79f3ec0a-a8d7-454a-a45a-985939e66eb0.png"
+        };
+
+        // アイコン取得ヘルパー関数
+        function getIconUrl(charName) {
+            const cleanName = charName.trim();
+            if (charIconMap[cleanName]) return charIconMap[cleanName];
+            // 画像が登録されていない場合のフォールバック（名前の頭文字のダミー画像）
+            return `https://placehold.co/100x100/1e293b/f8fafc?text=${encodeURIComponent(cleanName.charAt(0))}`;
+        }
+
         // 指定の動画に切り替える処理
         function changeVideo(videoId, matchId, autoPlay = false) {
             if (currentVideoId === videoId && !autoPlay) return;
@@ -270,6 +415,9 @@
             if (selectedCard) {
                 selectedCard.classList.add('is-selected');
             }
+
+            // ★追加：選択された試合のBAN/PICK/結果を描画する
+            renderMatchDetails(matchId);
 
             if (autoPlay) {
                 window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -418,13 +566,172 @@
             changeVideo(defaultMatch.videoId, defaultMatch.id, false);
         }
 
+        // ★更新：GASからスプレッドシートのデータを取得する（リアルタイム更新対応）
+        async function fetchMatchResults(isSilent = false) {
+            if (GAS_API_URL === "YOUR_GAS_WEB_APP_URL_HERE") return; // URL未設定時はスキップ
+
+            const loading = document.getElementById('match-loading');
+            if (!isSilent) loading.classList.remove('hidden');
+
+            try {
+                const response = await fetch(GAS_API_URL);
+                const newData = await response.json();
+                
+                // データに変更があった場合のみ再描画を実行（チラつき防止）
+                if (JSON.stringify(matchResultsData) !== JSON.stringify(newData)) {
+                    matchResultsData = newData;
+                    
+                    // 現在選択されている試合の詳細を再描画
+                    if (currentVideoId) {
+                        const currentMatch = matches.find(m => m.videoId === currentVideoId);
+                        if (currentMatch) renderMatchDetails(currentMatch.id);
+                    }
+                }
+            } catch (error) {
+                console.error("試合データの取得に失敗しました:", error);
+            } finally {
+                if (!isSilent) loading.classList.add('hidden');
+            }
+        }
+
+        // ★更新：試合結果（スコア・固定ハンター・BAN/PICK等）を描画する
+        function renderMatchDetails(matchId) {
+            const container = document.getElementById('match-details-container');
+            const content = document.getElementById('match-rounds-content');
+            
+            // この試合のデータを抽出（round順にソート）
+            const roundsData = matchResultsData
+                .filter(row => parseInt(row.matchId) === matchId)
+                .sort((a, b) => parseInt(a.round) - parseInt(b.round));
+
+            if (roundsData.length === 0) {
+                // まだデータがない場合（試合前など）は非表示
+                container.classList.add('hidden');
+                content.innerHTML = '';
+                return;
+            }
+
+            container.classList.remove('hidden');
+            let html = '';
+
+            let totalHunterScore = 0;
+            let totalSurvivorScore = 0;
+
+            // スコア集計と、この試合の固定ハンター名を抽出（1ラウンド目のデータを採用）
+            const matchHunter = roundsData[0].hunterChar || "不明";
+
+            roundsData.forEach(round => {
+                const bans = round.bans ? round.bans.split(',') : [];
+                const picks = round.survivorPicks ? round.survivorPicks.split(',') : [];
+                const hScore = parseInt(round.hunterScore) || 0;
+                const sScore = parseInt(round.survivorScore) || 0;
+                
+                totalHunterScore += hScore;
+                totalSurvivorScore += sScore;
+
+                // ★各ラウンドのUIからはハンター画像を削除し、サバイバーのBAN/PICKに特化
+                html += `
+                    <div class="bg-slate-900 border border-slate-700/50 rounded-xl overflow-hidden shadow-lg mb-4">
+                        <!-- ラウンドヘッダー＆スコア -->
+                        <div class="bg-slate-800/80 px-4 py-2.5 flex justify-between items-center border-b border-slate-700/50">
+                            <span class="font-bold text-sky-300 text-sm">Round ${round.round}</span>
+                            <div class="flex items-center gap-4 font-black text-lg">
+                                <span class="text-rose-400">${hScore}</span>
+                                <span class="text-slate-500 text-sm">-</span>
+                                <span class="text-sky-400">${sScore}</span>
+                            </div>
+                        </div>
+
+                        <!-- サバイバーピック＆バン情報 -->
+                        <div class="p-4 space-y-3">
+                            <!-- BAN情報 -->
+                            <div class="bg-slate-950/30 rounded-lg p-3 border border-slate-800">
+                                <div class="text-[10px] font-bold text-slate-400 mb-2 tracking-widest uppercase">
+                                    <i class="fa-solid fa-ban text-rose-500/70 mr-1"></i> Banned Survivors
+                                </div>
+                                <div class="flex gap-2 flex-wrap">
+                                    ${bans.length > 0 ? bans.map(b => `
+                                        <div class="relative group">
+                                            <img src="${getIconUrl(b)}" class="w-10 h-10 rounded-full border border-slate-600 grayscale brightness-50 opacity-80" title="${b.trim()}" onerror="this.src='https://placehold.co/100x100/1e293b/f8fafc?text=?'">
+                                            <span class="absolute -bottom-6 left-1/2 -translate-x-1/2 bg-black text-xs px-1.5 py-0.5 rounded whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity z-10">${b.trim()}</span>
+                                        </div>
+                                    `).join('') : '<span class="text-xs text-slate-500">BANなし</span>'}
+                                </div>
+                            </div>
+
+                            <!-- PICK情報 -->
+                            <div class="bg-slate-950/30 rounded-lg p-3 border border-slate-800">
+                                <div class="text-[10px] font-bold text-sky-400 mb-2 tracking-widest uppercase">
+                                    <i class="fa-solid fa-check text-sky-500/70 mr-1"></i> Picked Survivors
+                                </div>
+                                <div class="flex gap-3 flex-wrap">
+                                    ${picks.map(p => `
+                                        <div class="text-center group relative">
+                                            <img src="${getIconUrl(p)}" class="w-12 h-12 rounded border border-sky-400/50 shadow-[0_0_8px_rgba(56,189,248,0.2)] mb-1" title="${p.trim()}" onerror="this.src='https://placehold.co/100x100/1e293b/f8fafc?text=?'">
+                                            <div class="text-[10px] text-slate-300 w-12 truncate">${p.trim()}</div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            // ★更新：トータルスコアと固定ハンターを上部に表示
+            const headerHtml = `
+                <div class="flex justify-center mb-6">
+                    <div class="bg-slate-900 border border-slate-700 rounded-3xl p-5 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-lg shadow-black/50 w-full max-w-2xl relative overflow-hidden">
+                        
+                        <!-- ハンター情報（固定） -->
+                        <div class="flex flex-col items-center z-10 w-32">
+                            <span class="text-[10px] font-bold text-rose-500 uppercase tracking-widest mb-1.5 bg-rose-500/10 px-2 py-0.5 rounded-full border border-rose-500/20">Hunter</span>
+                            <img src="${getIconUrl(matchHunter)}" class="w-16 h-16 rounded object-cover border-2 border-rose-500 mb-2 shadow-[0_0_15px_rgba(244,63,94,0.3)]" onerror="this.src='https://placehold.co/100x100/1e293b/f8fafc?text=H'">
+                            <span class="text-sm font-bold text-slate-200 text-center">${matchHunter}</span>
+                        </div>
+
+                        <!-- スコア -->
+                        <div class="flex items-center gap-6 z-10">
+                            <div class="text-right">
+                                <div class="text-4xl font-black text-rose-400 drop-shadow-md">${totalHunterScore}</div>
+                            </div>
+                            <div class="text-slate-600 font-black italic text-2xl px-2">VS</div>
+                            <div class="text-left">
+                                <div class="text-4xl font-black text-sky-400 drop-shadow-md">${totalSurvivorScore}</div>
+                            </div>
+                        </div>
+
+                        <!-- サバイバー表記 (右側バランス用) -->
+                        <div class="flex flex-col items-center justify-center z-10 w-32">
+                            <i class="fa-solid fa-users text-3xl text-sky-400/50 mb-2"></i>
+                            <span class="text-xs font-bold text-sky-400 uppercase tracking-widest">Survivors</span>
+                        </div>
+
+                        <!-- 背景装飾 -->
+                        <div class="absolute inset-0 bg-gradient-to-r from-rose-900/20 via-transparent to-sky-900/20 pointer-events-none"></div>
+                    </div>
+                </div>
+            `;
+
+            content.innerHTML = headerHtml + html;
+        }
+
         // 初期化処理
         window.onload = () => {
             renderSchedule();
             updateStatus();
             initDefaultVideo();
-            // 1分ごとにステータスを更新（時間が来たら自動的に表示が切り替わります）
+            
+            // 初回ロード時はローディングを表示してデータ取得
+            fetchMatchResults(false); 
+            
+            // 1分ごとにステータスを更新（配信時間帯の判定用）
             setInterval(updateStatus, 60000); 
+
+            // ★追加：30秒ごとにスプレッドシートからデータをサイレント更新（リアルタイム反映用）
+            setInterval(() => {
+                fetchMatchResults(true); 
+            }, 30000);
         };
     </script>
 </body>
